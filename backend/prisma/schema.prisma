@@ -1,0 +1,490 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  athlete
+  doctor
+  coach
+}
+
+enum AccessStatus {
+  pending
+  accepted
+  rejected
+  revoked
+}
+
+enum InjurySeverity {
+  mild
+  moderate
+  severe
+}
+
+enum ExerciseDifficulty {
+  easy
+  medium
+  hard
+}
+
+enum ExerciseLogStatus {
+  pending
+  completed
+  skipped
+}
+
+enum SeverityLabel {
+  mild
+  moderate
+  severe
+}
+
+enum ReinjuryRisk {
+  low
+  medium
+  high
+}
+
+enum CalendarEventType {
+  exercise
+  medication
+  appointment
+  assessment
+}
+
+enum NotificationType {
+  exercise
+  medication
+  assessment
+  milestone
+  invitation
+  message
+}
+
+enum WearableSource {
+  google_fit
+  apple_health
+  health_connect
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// USERS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id               String   @id @default(uuid())
+  email            String   @unique
+  name             String?
+  profilePhotoUrl  String?
+  role             UserRole
+  googleId         String?  @unique
+  notificationPrefs Json?
+  encryptionKey    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Role-specific profiles
+  athleteProfile  Athlete?
+  doctorProfile   Doctor?
+  coachProfile    Coach?
+
+  // Access permissions
+  accessGranted   AccessPermission[] @relation("GrantedTo")
+  accessReceived  AccessPermission[] @relation("AthleteAccess")
+
+  // Medical data
+  injuriesAsAthlete Injury[] @relation("AthleteInjuries")
+  injuriesAsDoctor  Injury[] @relation("DoctorInjuries")
+
+  // Exercise data
+  exercisesCreated ExerciseLibrary[] @relation("ExerciseCreator")
+  exerciseLogs     ExerciseLog[]
+
+  // Medications
+  medicationsAsAthlete MedicationRecord[] @relation("AthleteMedications")
+  medicationsAsDoctor  MedicationRecord[] @relation("DoctorMedications")
+
+  // Progress & Assessments
+  progressRecords    ProgressRecord[]
+  mobilityAssessments MobilityAssessment[]
+  recoveryPredictions RecoveryPrediction[]
+
+  // Calendar
+  calendarEvents   CalendarEvent[] @relation("AthleteCalendar")
+  calendarCreated  CalendarEvent[] @relation("CalendarCreator")
+
+  // Notifications
+  notifications    Notification[]
+
+  // Messages
+  messagesSent     Message[] @relation("Sender")
+  messagesReceived Message[] @relation("Receiver")
+
+  // Wearable data
+  wearableData     WearableData[]
+
+  // Audit logs
+  auditLogs        AuditLog[]
+
+  @@index([email])
+  @@index([googleId])
+  @@index([role])
+  @@map("users")
+}
+
+model Athlete {
+  id               String  @id
+  sport            String?
+  age              Int?
+  heightCm         Float?
+  weightKg         Float?
+  medicalHistory   String?
+  emergencyContact String?
+
+  user User @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("athletes")
+}
+
+model Doctor {
+  id                  String  @id
+  specialization      String?
+  licenseNumber       String?
+  hospitalAffiliation String?
+
+  user User @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("doctors")
+}
+
+model Coach {
+  id         String  @id
+  teamName   String?
+  sportFocus String?
+
+  user User @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("coaches")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ACCESS PERMISSIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AccessPermission {
+  id          String       @id @default(uuid())
+  athleteId   String
+  grantedToId String
+  role        UserRole
+  status      AccessStatus @default(pending)
+  inviteToken String?      @unique
+  invitedAt   DateTime     @default(now())
+  respondedAt DateTime?
+  revokedAt   DateTime?
+
+  athlete   User @relation("AthleteAccess", fields: [athleteId], references: [id])
+  grantedTo User @relation("GrantedTo", fields: [grantedToId], references: [id])
+
+  @@index([athleteId])
+  @@index([grantedToId])
+  @@index([status])
+  @@map("access_permissions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INJURIES
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Injury {
+  id             String         @id @default(uuid())
+  athleteId      String
+  doctorId       String?
+  injuryType     String
+  injuryDate     DateTime?
+  injuryLocation String?
+  severity       InjurySeverity
+  notes          String?
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  athlete             User                 @relation("AthleteInjuries", fields: [athleteId], references: [id])
+  doctor              User?                @relation("DoctorInjuries", fields: [doctorId], references: [id])
+  recoveryPredictions RecoveryPrediction[]
+
+  @@index([athleteId])
+  @@index([isActive])
+  @@map("injuries")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EXERCISES
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ExerciseLibrary {
+  id              String             @id @default(uuid())
+  name            String
+  description     String?
+  videoUrl        String?
+  targetMuscle    String?
+  injuryType      String?
+  difficulty      ExerciseDifficulty @default(medium)
+  durationMinutes Int?
+  repetitions     Int?
+  sets            Int?
+  phase           String?
+  isAiGenerated   Boolean            @default(false)
+  createdBy       String?
+  createdAt       DateTime           @default(now())
+
+  creator      User?         @relation("ExerciseCreator", fields: [createdBy], references: [id])
+  exerciseLogs ExerciseLog[]
+
+  @@index([injuryType])
+  @@index([difficulty])
+  @@map("exercises")
+}
+
+model ExerciseLog {
+  id            String            @id @default(uuid())
+  athleteId     String
+  exerciseId    String
+  scheduledDate DateTime?
+  completedAt   DateTime?
+  status        ExerciseLogStatus @default(pending)
+  painLevel     Int?
+  notes         String?
+  createdAt     DateTime          @default(now())
+
+  athlete  User            @relation(fields: [athleteId], references: [id])
+  exercise ExerciseLibrary @relation(fields: [exerciseId], references: [id])
+
+  @@index([athleteId])
+  @@index([scheduledDate])
+  @@index([status])
+  @@map("exercise_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MEDICATIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model MedicationRecord {
+  id               String    @id @default(uuid())
+  athleteId        String
+  doctorId         String?
+  medicationName   String
+  dosage           String?
+  frequency        String?
+  startDate        DateTime?
+  endDate          DateTime?
+  reminderEmail    Boolean   @default(true)
+  reminderPush     Boolean   @default(true)
+  adherenceLog     Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  athlete User  @relation("AthleteMedications", fields: [athleteId], references: [id])
+  doctor  User? @relation("DoctorMedications", fields: [doctorId], references: [id])
+
+  @@index([athleteId])
+  @@map("medication_records")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROGRESS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ProgressRecord {
+  id            String   @id @default(uuid())
+  athleteId     String
+  recordedAt    DateTime @default(now())
+  painLevel     Int?
+  mobilityScore Float?
+  strengthScore Float?
+  balanceScore  Float?
+  rangeOfMotion Float?
+  notes         String?
+
+  athlete User @relation(fields: [athleteId], references: [id])
+
+  @@index([athleteId])
+  @@index([recordedAt])
+  @@map("progress_records")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MOBILITY ASSESSMENTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model MobilityAssessment {
+  id                  String        @id @default(uuid())
+  athleteId           String
+  assessedAt          DateTime      @default(now())
+  videoUrl            String?
+  jointAngles         Json?
+  symmetryScore       Float?
+  stabilityScore      Float?
+  gaitScore           Float?
+  rangeOfMotion       Float?
+  flexion             Float?
+  extension           Float?
+  mobilityPercentage  Float?
+  severityScore       Float?
+  severityLabel       SeverityLabel?
+  reinjuryRisk        ReinjuryRisk?
+  rawPoseData         Json?
+
+  athlete User @relation(fields: [athleteId], references: [id])
+
+  @@index([athleteId])
+  @@index([assessedAt])
+  @@map("mobility_assessments")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RECOVERY PREDICTIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model RecoveryPrediction {
+  id                   String   @id @default(uuid())
+  athleteId            String
+  injuryId             String?
+  predictedAt          DateTime @default(now())
+  recoveryPercentage   Float?
+  predictedRecoveryDate DateTime?
+  returnToPlayDate     DateTime?
+  modelUsed            String?
+  inputFeatures        Json?
+  confidenceScore      Float?
+
+  athlete User    @relation(fields: [athleteId], references: [id])
+  injury  Injury? @relation(fields: [injuryId], references: [id])
+
+  @@index([athleteId])
+  @@map("recovery_predictions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CALENDAR
+// ─────────────────────────────────────────────────────────────────────────────
+
+model CalendarEvent {
+  id              String            @id @default(uuid())
+  athleteId       String
+  eventType       CalendarEventType
+  title           String
+  description     String?
+  scheduledAt     DateTime
+  durationMinutes Int?
+  isCompleted     Boolean           @default(false)
+  createdBy       String?
+  createdAt       DateTime          @default(now())
+
+  athlete  User  @relation("AthleteCalendar", fields: [athleteId], references: [id])
+  creator  User? @relation("CalendarCreator", fields: [createdBy], references: [id])
+
+  @@index([athleteId])
+  @@index([scheduledAt])
+  @@map("calendar_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  isRead    Boolean          @default(false)
+  sentVia   Json?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MESSAGES
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Message {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  content    String
+  sentAt     DateTime @default(now())
+  isRead     Boolean  @default(false)
+
+  sender   User @relation("Sender", fields: [senderId], references: [id])
+  receiver User @relation("Receiver", fields: [receiverId], references: [id])
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([sentAt])
+  @@map("messages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WEARABLE DATA
+// ─────────────────────────────────────────────────────────────────────────────
+
+model WearableData {
+  id                    String        @id @default(uuid())
+  athleteId             String
+  recordedAt            DateTime
+  source                WearableSource
+  heartRate             Int?
+  pulse                 Int?
+  caloriesBurned        Float?
+  steps                 Int?
+  sleepHours            Float?
+  workoutDurationMinutes Int?
+
+  athlete User @relation(fields: [athleteId], references: [id])
+
+  @@index([athleteId])
+  @@index([recordedAt])
+  @@map("wearable_data")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUDIT LOGS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?
+  action      String
+  targetTable String?
+  targetId    String?
+  ipAddress   String?
+  userAgent   String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([targetTable])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

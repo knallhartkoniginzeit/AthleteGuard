@@ -1,0 +1,122 @@
+{
+  "trained_at": "2026-06-16T16:47:11.234964",
+  "models": {
+    "severity_classifier": {
+      "model": "severity_classifier",
+      "algorithm": "RandomForestClassifier",
+      "n_samples": 4998,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "features": [
+        "mobility_percentage",
+        "symmetry_score",
+        "stability_score",
+        "balance_score",
+        "rom_percentage",
+        "pain_level_normalized"
+      ],
+      "classes": {
+        "0": "severe",
+        "1": "moderate",
+        "2": "mild"
+      },
+      "trained_at": "2026-06-16T16:47:11.490698"
+    },
+    "recovery_predictor": {
+      "model": "recovery_predictor",
+      "algorithm": "XGBRegressor",
+      "n_samples": 8000,
+      "mae": 2.562,
+      "rmse": 3.228,
+      "r2": 0.9829,
+      "features": [
+        "days_since_injury",
+        "age",
+        "severity_encoded",
+        "current_mobility_pct",
+        "current_pain_level",
+        "current_strength_score",
+        "exercise_compliance_rate",
+        "injury_ACL_Tear",
+        "injury_Meniscus_Tear",
+        "injury_Hamstring_Strain",
+        "injury_Quadriceps_Strain",
+        "injury_Rotator_Cuff_Injury",
+        "injury_Shoulder_Impingement",
+        "injury_Frozen_Shoulder",
+        "injury_Ankle_Sprain",
+        "injury_Achilles_Tendinitis",
+        "injury_Tennis_Elbow",
+        "injury_Golfers_Elbow"
+      ],
+      "trained_at": "2026-06-16T16:47:13.588083"
+    },
+    "days_predictor": {
+      "model": "days_predictor",
+      "algorithm": "XGBRegressor",
+      "n_samples": 8000,
+      "mae_days": 8.7,
+      "rmse_days": 13.5,
+      "r2": 0.9449,
+      "features": [
+        "days_since_injury",
+        "age",
+        "severity_encoded",
+        "current_mobility_pct",
+        "current_pain_level",
+        "current_strength_score",
+        "exercise_compliance_rate",
+        "injury_ACL_Tear",
+        "injury_Meniscus_Tear",
+        "injury_Hamstring_Strain",
+        "injury_Quadriceps_Strain",
+        "injury_Rotator_Cuff_Injury",
+        "injury_Shoulder_Impingement",
+        "injury_Frozen_Shoulder",
+        "injury_Ankle_Sprain",
+        "injury_Achilles_Tendinitis",
+        "injury_Tennis_Elbow",
+        "injury_Golfers_Elbow"
+      ],
+      "trained_at": "2026-06-16T16:47:15.771213"
+    },
+    "exercise_recommender": {
+      "model": "exercise_recommender",
+      "algorithm": "TF-IDF + Cosine Similarity",
+      "n_exercises": 90,
+      "tfidf_vocab_size": 1303,
+      "trained_at": "2026-06-16T16:47:15.908827"
+    },
+    "reinjury_risk_classifier": {
+      "model": "reinjury_risk_classifier",
+      "algorithm": "RandomForestClassifier",
+      "n_samples": 3000,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "features": [
+        "mobility_trend",
+        "symmetry_trend",
+        "stability_variance",
+        "compliance_last_7_days",
+        "pain_trend",
+        "days_since_injury",
+        "previous_reinjury_count"
+      ],
+      "classes": {
+        "0": "low",
+        "1": "medium",
+        "2": "high"
+      },
+      "feature_importances": {
+        "mobility_trend": 0.1768,
+        "symmetry_trend": 0.1544,
+        "stability_variance": 0.3519,
+        "compliance_last_7_days": 0.064,
+        "pain_trend": 0.1061,
+        "days_since_injury": 0.1382,
+        "previous_reinjury_count": 0.0085
+      },
+      "trained_at": "2026-06-16T16:47:16.473891"
+    }
+  }
+}
